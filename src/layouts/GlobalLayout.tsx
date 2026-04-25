@@ -37,7 +37,6 @@ const GlobalLayout: FC = () => {
         ...prev,
         ...props
       }));
-      // updating `searchParams` will clear the hash
       const oldSearchStr = searchParams.toString();
 
       let nextSearchParams: URLSearchParams = searchParams;
@@ -68,20 +67,46 @@ const GlobalLayout: FC = () => {
 
   useEffect(() => {
     const _theme = searchParams.getAll('theme') as ThemeName[];
-    setSiteState({
-      theme: _theme
-    });
-    // Handle isMobile
-    updateMobileMode();
+
+    if (_theme.length === 0) {
+      const prefersDark =
+        typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: dark)').matches;
+      setSiteState((prev) => ({
+        ...prev,
+        theme: prefersDark ? ['dark'] : ['light']
+      }));
+      setPrefersColor(prefersDark ? 'dark' : 'light');
+    } else {
+      setSiteState((prev) => ({
+        ...prev,
+        theme: _theme
+      }));
+    }
+
+    let mq: MediaQueryList | null = null;
+    const handleSystemThemeChange = (e: MediaQueryListEvent) => {
+      if (!searchParams.has('theme')) {
+        const newTheme: ThemeName[] = e.matches ? ['dark'] : ['light'];
+        setSiteState((prev) => ({ ...prev, theme: newTheme }));
+        setPrefersColor(e.matches ? 'dark' : 'light');
+      }
+    };
+
     if (typeof window !== 'undefined') {
+      mq = window.matchMedia('(prefers-color-scheme: dark)');
+      mq.addEventListener('change', handleSystemThemeChange);
       window.addEventListener('resize', updateMobileMode);
     }
+
+    updateMobileMode();
+
     return () => {
       if (typeof window !== 'undefined') {
+        mq?.removeEventListener('change', handleSystemThemeChange);
         window.removeEventListener('resize', updateMobileMode);
       }
     };
-  }, [searchParams, updateMobileMode]);
+  }, [searchParams, updateMobileMode, setPrefersColor]);
 
   const siteContextValue = useMemo(
     () => ({
